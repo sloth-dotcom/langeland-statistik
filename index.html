@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Boligsager på Langeland · alle mæglerkæder</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
+  <script src="data.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site">
+    <h1>Boligsager på Langeland <span id="data-badge" class="demo-badge live">LIVE DATA</span></h1>
+    <div class="sub">Aktive sager fra <strong>Boligsiden API</strong> · alle mæglerkæder på Langeland · fordelt på Privat &amp; Erhverv</div>
+    <div class="meta">
+      <span><span class="dot"></span> Listet: <strong id="meta-period">…</strong></span>
+      <span>Postnumre: 5900 · 5932 · 5935 · 5943 · 5953</span>
+      <span>Kommune: Langeland (482)</span>
+      <span id="meta-count">…</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <label for="f-kategori">Kategori</label>
+      <select id="f-kategori">
+        <option value="">Alle</option>
+        <option value="Privat">Privat</option>
+        <option value="Erhverv">Erhverv</option>
+      </select>
+
+      <label for="f-postnr">Postnr</label>
+      <select id="f-postnr"><option value="">Alle</option></select>
+
+      <label for="f-type">Boligtype</label>
+      <select id="f-type"><option value="">Alle</option></select>
+
+      <label for="f-kaede">Kæde</label>
+      <select id="f-kaede"><option value="">Alle</option></select>
+
+      <label for="f-maegler">Kontor</label>
+      <select id="f-maegler"><option value="">Alle</option></select>
+
+      <input type="search" id="f-search" placeholder="Søg adresse, by, mægler…" />
+
+      <span style="flex:1"></span>
+
+      <button id="reset-btn" class="btn">Nulstil filtre</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi total">
+        <div class="tag">SAMLET</div>
+        <div class="label">Antal handler</div>
+        <div class="value" id="kpi-total-count">–</div>
+        <div class="sub" id="kpi-total-split">– privat · – erhverv</div>
+      </div>
+      <div class="kpi total">
+        <div class="tag">SAMLET</div>
+        <div class="label">Samlet omsætning</div>
+        <div class="value" id="kpi-total-sum">–</div>
+        <div class="sub" id="kpi-total-avg">Gns. salgspris –</div>
+      </div>
+      <div class="kpi privat">
+        <div class="tag">PRIVAT</div>
+        <div class="label">Gns. m²-pris</div>
+        <div class="value" id="kpi-priv-m2">–</div>
+        <div class="sub" id="kpi-priv-area">Gns. boligstr. – m²</div>
+      </div>
+      <div class="kpi erhverv">
+        <div class="tag">ERHVERV</div>
+        <div class="label">Gns. m²-pris</div>
+        <div class="value" id="kpi-erh-m2">–</div>
+        <div class="sub" id="kpi-erh-area">Gns. ejendomsstr. – m²</div>
+      </div>
+      <div class="kpi privat">
+        <div class="tag">PRIVAT</div>
+        <div class="label">Antal handler</div>
+        <div class="value" id="kpi-priv-count">–</div>
+        <div class="sub" id="kpi-priv-liggetid">Gns. liggetid – dage</div>
+      </div>
+      <div class="kpi erhverv">
+        <div class="tag">ERHVERV</div>
+        <div class="label">Antal handler</div>
+        <div class="value" id="kpi-erh-count">–</div>
+        <div class="sub" id="kpi-erh-liggetid">Gns. liggetid – dage</div>
+      </div>
+      <div class="kpi privat">
+        <div class="tag">PRIVAT</div>
+        <div class="label">Omsætning</div>
+        <div class="value" id="kpi-priv-sum">–</div>
+        <div class="sub" id="kpi-priv-share">– % af samlet</div>
+      </div>
+      <div class="kpi erhverv">
+        <div class="tag">ERHVERV</div>
+        <div class="label">Omsætning</div>
+        <div class="value" id="kpi-erh-sum">–</div>
+        <div class="sub" id="kpi-erh-share">– % af samlet</div>
+      </div>
+    </div>
+
+    <div class="section-title">Trends &amp; fordeling</div>
+    <div class="charts">
+      <div class="card tall">
+        <h3>Salg pr. måned</h3>
+        <div class="desc">Antal handler pr. måned, stablet på Privat / Erhverv</div>
+        <div class="chart-wrap"><canvas id="ch-monthly"></canvas></div>
+      </div>
+      <div class="card tall">
+        <h3>Fordeling pr. postnummer</h3>
+        <div class="desc">Andel af handler · alle kategorier</div>
+        <div class="chart-wrap"><canvas id="ch-zip"></canvas></div>
+      </div>
+
+      <div class="row2">
+        <div class="card">
+          <h3>Mæglerkæder</h3>
+          <div class="desc">Antal sager pr. kæde — alle kontorer samlet</div>
+          <div class="chart-wrap small"><canvas id="ch-maegler"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>m²-pris fordeling (kun privat)</h3>
+          <div class="desc">Histogram over kvadratmeterpriser</div>
+          <div class="chart-wrap small"><canvas id="ch-m2dist"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Geografisk fordeling</div>
+    <div class="card map-wrap">
+      <h3>Handler på kortet</h3>
+      <div class="desc">Hver pin er én handel · klik for detaljer · farve angiver kategori</div>
+      <div id="map"></div>
+      <div class="map-legend">
+        <div class="row"><span class="swatch privat"></span> Privat</div>
+        <div class="row"><span class="swatch erhverv"></span> Erhverv</div>
+      </div>
+    </div>
+
+    <div class="section-title">Alle handler</div>
+    <div class="table-wrap">
+      <table class="transactions" id="tx-table">
+        <thead>
+          <tr>
+            <th data-sort="salgsdato" class="sorted desc">Listet</th>
+            <th data-sort="adresse">Adresse</th>
+            <th data-sort="postnr">Postnr</th>
+            <th data-sort="by">By</th>
+            <th data-sort="type">Type</th>
+            <th data-sort="kategori">Kategori</th>
+            <th data-sort="m2">m²</th>
+            <th data-sort="pris">Pris</th>
+            <th data-sort="m2pris">m²-pris</th>
+            <th data-sort="liggetid">Dage</th>
+            <th data-sort="maegler_kaede">Kæde</th>
+            <th data-sort="maegler_kontor">Kontor</th>
+          </tr>
+        </thead>
+        <tbody id="tx-tbody"></tbody>
+      </table>
+      <div class="table-footer">
+        <span id="tx-count">– handler vist</span>
+        <span>Klik en kolonneoverskrift for at sortere</span>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    Data fra <strong id="footer-source">Boligsiden API</strong> · alle kæder samlet via mæglervis-id ·
+    Erhverv = Erhvervsejendom + Landejendom + Andelsbolig + Projektsalg + Boligudlejning ·
+    Klik en række for at åbne sagen hos kæden
+  </footer>
+</body>
+</html>
