@@ -269,6 +269,103 @@ table.transactions tbody tr:hover { background: #f8fafc; }
   border-top: 1px solid var(--border);
 }
 
+/* ---------- Benchmark section ---------- */
+.benchmark-toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.benchmark-toolbar label { font-size: 12px; color: var(--text-dim); }
+.benchmark-toolbar select {
+  font-size: 13px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  font-family: inherit;
+}
+.benchmark-toolbar .bm-hint {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.bm-chart-wrap { position: relative; height: 360px; margin-bottom: 18px; }
+
+.bm-table-scroll { overflow-x: auto; }
+table.benchmark-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+  min-width: 1000px;
+}
+table.benchmark-table thead th {
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--text-muted);
+  padding: 10px 10px;
+  background: #f8fafc;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  position: sticky;
+  top: 0;
+}
+table.benchmark-table thead th.num { text-align: right; }
+table.benchmark-table thead th:hover { color: var(--text); }
+table.benchmark-table thead th.sorted::after {
+  content: '';
+  display: inline-block;
+  margin-left: 4px;
+  border: 4px solid transparent;
+}
+table.benchmark-table thead th.sorted.asc::after { border-bottom-color: var(--text); margin-bottom: 3px; }
+table.benchmark-table thead th.sorted.desc::after { border-top-color: var(--text); margin-top: 3px; }
+table.benchmark-table tbody td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+table.benchmark-table tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.benchmark-table tbody tr { cursor: pointer; }
+table.benchmark-table tbody tr:hover { background: #f1f5f9; }
+table.benchmark-table tbody tr.active {
+  background: #eff6ff;
+  outline: 1px solid var(--privat);
+}
+.bm-bar-cell {
+  position: relative;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bm-bar-cell .bar {
+  position: absolute;
+  inset: 4px 4px 4px auto;
+  height: calc(100% - 8px);
+  background: rgba(37, 99, 235, .12);
+  border-radius: 3px;
+  z-index: 0;
+}
+.bm-bar-cell .v { position: relative; z-index: 1; }
+.bm-kaede-pill {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ecfeff;
+  color: #0e7490;
+}
+
 footer {
   margin-top: 40px;
   padding: 16px 32px;

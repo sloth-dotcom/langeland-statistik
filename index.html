@@ -131,6 +131,60 @@
       </div>
     </div>
 
+    <div class="section-title">Mægler-benchmark</div>
+    <div class="card">
+      <div class="benchmark-toolbar">
+        <label for="bm-level">Niveau</label>
+        <select id="bm-level">
+          <option value="kontor" selected>Kontor</option>
+          <option value="kaede">Kæde</option>
+        </select>
+
+        <label for="bm-min">Vis kun med min.</label>
+        <select id="bm-min">
+          <option value="1">1 sag</option>
+          <option value="3" selected>3 sager</option>
+          <option value="5">5 sager</option>
+          <option value="10">10 sager</option>
+        </select>
+
+        <label for="bm-metric">Diagram</label>
+        <select id="bm-metric">
+          <option value="count">Antal sager</option>
+          <option value="totalValue">Total udbud (kr)</option>
+          <option value="medianPrice">Median pris</option>
+          <option value="medianM2Price" selected>Median m²-pris</option>
+          <option value="medianDays">Median liggetid</option>
+          <option value="avgM2">Gns. boligstr. m²</option>
+          <option value="erhvervPct">Erhverv-andel %</option>
+        </select>
+
+        <span class="bm-hint">Klik en kolonne for at sortere · klik en mægler-række for at filtrere alt nedenfor</span>
+      </div>
+      <div class="chart-wrap bm-chart-wrap"><canvas id="ch-benchmark"></canvas></div>
+
+      <div class="bm-table-scroll">
+        <table class="benchmark-table" id="bm-table">
+          <thead>
+            <tr>
+              <th data-bm-sort="name">Mægler</th>
+              <th data-bm-sort="kaede">Kæde</th>
+              <th data-bm-sort="count" class="num">Sager</th>
+              <th data-bm-sort="share" class="num">Andel</th>
+              <th data-bm-sort="totalValue" class="num">Total udbud</th>
+              <th data-bm-sort="medianPrice" class="num">Median pris</th>
+              <th data-bm-sort="medianM2Price" class="num">Median m²-pris</th>
+              <th data-bm-sort="medianDays" class="num">Median liggetid</th>
+              <th data-bm-sort="avgM2" class="num">Gns. m²</th>
+              <th data-bm-sort="erhvervPct" class="num">% Erhverv</th>
+              <th data-bm-sort="topType">Top boligtype</th>
+            </tr>
+          </thead>
+          <tbody id="bm-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="section-title">Geografisk fordeling</div>
     <div class="card map-wrap">
       <h3>Handler på kortet</h3>

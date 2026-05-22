@@ -29,6 +29,8 @@
   let allRows = [];
   let filteredRows = [];
   let sort = { key: 'salgsdato', dir: 'desc' };
+  let bmSort = { key: 'count', dir: 'desc' };
+  let bmActiveGroup = null;   // selected group name to highlight + filter on
   const charts = {};
   let map = null;
   let markerLayer = null;
@@ -117,7 +119,24 @@
     document.getElementById('reset-btn').addEventListener('click', () => {
       FILTER_IDS.forEach(id => { document.getElementById(id).value = ''; });
       document.getElementById('f-search').value = '';
+      bmActiveGroup = null;
       render();
+    });
+
+    // Benchmark toolbar
+    ['bm-level', 'bm-min', 'bm-metric'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        bmActiveGroup = null;  // changing level invalidates selection
+        renderBenchmark();
+      });
+    });
+    document.querySelectorAll('#bm-table thead th[data-bm-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const k = th.dataset.bmSort;
+        if (bmSort.key === k) bmSort.dir = bmSort.dir === 'asc' ? 'desc' : 'asc';
+        else { bmSort.key = k; bmSort.dir = ['name','kaede','topType'].includes(k) ? 'asc' : 'desc'; }
+        renderBenchmark();
+      });
     });
   }
 
@@ -168,9 +187,23 @@
     });
   }
 
+  // Rows that *would* be filtered if benchmark group highlight wasn't applied.
+  // Used for downstream sections so clicking a mægler-row narrows everything.
+  function applyBenchmarkSelection() {
+    if (!bmActiveGroup) return;
+    const level = document.getElementById('bm-level').value;
+    const key = level === 'kaede' ? 'maegler_kaede' : 'maegler_kontor';
+    filteredRows = filteredRows.filter(r => r[key] === bmActiveGroup);
+  }
+
   // ---------- Render ----------
   function render() {
     applyFilters();
+    // Benchmark is computed on the pre-selection filteredRows (all groups visible).
+    // After we render benchmark, we apply the active-group selection to narrow
+    // KPIs/charts/map/table to the chosen mægler.
+    renderBenchmark();
+    applyBenchmarkSelection();
     renderMeta();
     renderKPIs();
     renderCharts();
@@ -368,6 +401,242 @@
         }
       }
     });
+  }
+
+  // ---------- Benchmark ----------
+  function median(arr) {
+    if (!arr.length) return 0;
+    const s = [...arr].sort((a, b) => a - b);
+    const m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  function computeBenchmark(baseRows) {
+    const level = document.getElementById('bm-level').value;
+    const minCases = parseInt(document.getElementById('bm-min').value, 10) || 1;
+    const groupKey = level === 'kaede' ? 'maegler_kaede' : 'maegler_kontor';
+
+    const groups = new Map();
+    baseRows.forEach(r => {
+      const k = r[groupKey] || 'Ukendt';
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(r);
+    });
+
+    const total = baseRows.length || 1;
+    const out = [];
+    groups.forEach((rows, name) => {
+      if (rows.length < minCases) return;
+      const prices    = rows.map(r => r.pris).filter(v => v > 0);
+      const m2prices  = rows.map(r => r.m2pris).filter(v => v > 0);
+      const days      = rows.map(r => r.liggetid).filter(v => typeof v === 'number' && v >= 0);
+      const m2s       = rows.map(r => r.m2).filter(v => v > 0);
+      const erh       = rows.filter(r => r.kategori === 'Erhverv').length;
+
+      // Top boligtype
+      const typeCount = new Map();
+      rows.forEach(r => typeCount.set(r.type, (typeCount.get(r.type) || 0) + 1));
+      const topType = [...typeCount.entries()].sort((a, b) => b[1] - a[1])[0][0];
+
+      // Kæde label: for kontor-level, show the chain; for kæde-level, the name IS the chain
+      const kaede = level === 'kaede' ? name : rows[0].maegler_kaede;
+
+      out.push({
+        name,
+        kaede,
+        count: rows.length,
+        share: (rows.length / total) * 100,
+        totalValue: prices.reduce((a, b) => a + b, 0),
+        avgPrice: prices.length ? prices.reduce((a, b) => a + b, 0) / prices.length : 0,
+        medianPrice: median(prices),
+        avgM2Price: m2prices.length ? m2prices.reduce((a, b) => a + b, 0) / m2prices.length : 0,
+        medianM2Price: median(m2prices),
+        avgDays: days.length ? days.reduce((a, b) => a + b, 0) / days.length : 0,
+        medianDays: median(days),
+        avgM2: m2s.length ? m2s.reduce((a, b) => a + b, 0) / m2s.length : 0,
+        erhvervPct: rows.length ? (erh / rows.length) * 100 : 0,
+        topType,
+        rows
+      });
+    });
+    return out;
+  }
+
+  function renderBenchmark() {
+    const stats = computeBenchmark(filteredRows);
+
+    // Sort
+    const cmp = (a, b) => {
+      const va = a[bmSort.key], vb = b[bmSort.key];
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      const c = (typeof va === 'number' && typeof vb === 'number')
+        ? va - vb
+        : String(va).localeCompare(String(vb), 'da');
+      return bmSort.dir === 'asc' ? c : -c;
+    };
+    const sorted = [...stats].sort(cmp);
+
+    renderBenchmarkChart(stats);
+    renderBenchmarkTable(sorted);
+  }
+
+  function renderBenchmarkChart(stats) {
+    destroyChart('benchmark');
+    const metric = document.getElementById('bm-metric').value;
+    // Chart shows top 15 by selected metric
+    const sorted = [...stats].sort((a, b) => (b[metric] || 0) - (a[metric] || 0)).slice(0, 15);
+
+    const fmtTitle = {
+      count:           v => `${fmtNum(v)} sager`,
+      totalValue:      v => fmtKr(v),
+      medianPrice:     v => fmtKr(v),
+      medianM2Price:   v => `${fmtNum(v)} kr/m²`,
+      medianDays:      v => `${fmtNum(v)} dage`,
+      avgM2:           v => `${fmtNum(v)} m²`,
+      erhvervPct:      v => `${v.toFixed(0)} %`,
+    };
+    const metricLabel = {
+      count: 'Antal sager',
+      totalValue: 'Total udbud (kr)',
+      medianPrice: 'Median pris (kr)',
+      medianM2Price: 'Median m²-pris (kr/m²)',
+      medianDays: 'Median liggetid (dage)',
+      avgM2: 'Gns. boligstr. (m²)',
+      erhvervPct: 'Erhverv-andel (%)',
+    }[metric];
+
+    // Color bars by chain
+    const colors = sorted.map(s => chainColor(s.kaede));
+
+    charts.benchmark = new Chart(document.getElementById('ch-benchmark'), {
+      type: 'bar',
+      data: {
+        labels: sorted.map(s => s.name),
+        datasets: [{
+          label: metricLabel,
+          data: sorted.map(s => s[metric] || 0),
+          backgroundColor: colors,
+          borderRadius: 4,
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => fmtTitle[metric] ? fmtTitle[metric](ctx.raw) : ctx.raw,
+              afterLabel: ctx => {
+                const s = sorted[ctx.dataIndex];
+                return [
+                  `Kæde: ${s.kaede}`,
+                  `${s.count} sager · ${s.share.toFixed(1)} % af markedet`,
+                  `Median pris: ${fmtKr(s.medianPrice)} · ${fmtNum(s.medianM2Price)} kr/m²`,
+                  `Median liggetid: ${fmtNum(s.medianDays)} dage`,
+                ];
+              }
+            }
+          }
+        },
+        scales: {
+          x: { beginAtZero: true, grid: { color: COLORS.grid }, ticks: { color: COLORS.text } },
+          y: { grid: { display: false }, ticks: { color: COLORS.text, font: { size: 11 } } }
+        },
+        onClick: (evt, els) => {
+          if (!els.length) return;
+          const s = sorted[els[0].index];
+          const level = document.getElementById('bm-level').value;
+          bmActiveGroup = (bmActiveGroup === s.name) ? null : s.name;
+          render();
+        }
+      }
+    });
+  }
+
+  function renderBenchmarkTable(sorted) {
+    const tbody = document.getElementById('bm-tbody');
+    tbody.innerHTML = '';
+    if (!sorted.length) {
+      tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--text-muted);padding:24px">Ingen mæglere matcher de aktuelle filtre</td></tr>';
+      renderBenchmarkSortIndicators();
+      return;
+    }
+
+    // Max values for inline bars
+    const maxes = {
+      count:         Math.max(...sorted.map(s => s.count)),
+      totalValue:    Math.max(...sorted.map(s => s.totalValue)),
+      medianM2Price: Math.max(...sorted.map(s => s.medianM2Price || 0)),
+      medianDays:    Math.max(...sorted.map(s => s.medianDays || 0)),
+    };
+
+    const bar = (val, max) => max > 0 ? Math.round((val / max) * 100) : 0;
+
+    sorted.forEach(s => {
+      const tr = document.createElement('tr');
+      if (bmActiveGroup === s.name) tr.classList.add('active');
+      tr.innerHTML = `
+        <td><strong>${escapeHtml(s.name)}</strong></td>
+        <td><span class="bm-kaede-pill" style="background:${chainSoft(s.kaede)};color:${chainColor(s.kaede)}">${escapeHtml(s.kaede)}</span></td>
+        <td class="num bm-bar-cell"><span class="bar" style="width:${bar(s.count, maxes.count)}%"></span><span class="v">${fmtNum(s.count)}</span></td>
+        <td class="num">${s.share.toFixed(1)} %</td>
+        <td class="num bm-bar-cell"><span class="bar" style="width:${bar(s.totalValue, maxes.totalValue)}%"></span><span class="v">${fmtKr(s.totalValue)}</span></td>
+        <td class="num">${fmtKr(s.medianPrice)}</td>
+        <td class="num bm-bar-cell"><span class="bar" style="width:${bar(s.medianM2Price, maxes.medianM2Price)}%"></span><span class="v">${fmtNum(s.medianM2Price)}</span></td>
+        <td class="num bm-bar-cell"><span class="bar" style="width:${bar(s.medianDays, maxes.medianDays)}%"></span><span class="v">${fmtNum(s.medianDays)}</span></td>
+        <td class="num">${fmtNum(s.avgM2)}</td>
+        <td class="num">${s.erhvervPct.toFixed(0)} %</td>
+        <td>${escapeHtml(s.topType)}</td>
+      `;
+      tr.addEventListener('click', () => {
+        bmActiveGroup = (bmActiveGroup === s.name) ? null : s.name;
+        render();
+      });
+      tbody.appendChild(tr);
+    });
+    renderBenchmarkSortIndicators();
+  }
+
+  function renderBenchmarkSortIndicators() {
+    document.querySelectorAll('#bm-table thead th').forEach(th => {
+      th.classList.remove('sorted', 'asc', 'desc');
+      if (th.dataset.bmSort === bmSort.key) th.classList.add('sorted', bmSort.dir);
+    });
+  }
+
+  // Per-chain color palette (mirrors the chart palette but stable per chain)
+  const CHAIN_COLORS = {
+    'Nybolig':              '#2563eb',
+    'EDC':                  '#0f766e',
+    'Home':                 '#dc2626',
+    'Danbolig':             '#0ea5e9',
+    'Estate':               '#9333ea',
+    'RealMæglerne':         '#db2777',
+    'LokalBolig':           '#65a30d',
+    'BRIKK':                '#f59e0b',
+    'Pernille Sams':        '#ec4899',
+    'LangelandsMægleren':   '#10b981',
+    'Min Bolighandel':      '#8b5cf6',
+    'LILIENHOFF':           '#ef4444',
+    'Storm & Dubourg':      '#0891b2',
+    'Meng Bolig & Erhverv': '#a855f7',
+    'Sydfynske Boliger':    '#16a34a',
+    'Estaldo':              '#7c3aed',
+    'Beboli':               '#f97316',
+    'Multibolig':           '#0d9488',
+    'Niels Thorsen':        '#be123c',
+    'Bernd Mittelsdorf':    '#0369a1',
+    'Andre':                '#64748b',
+    'Ukendt':               '#94a3b8',
+  };
+  function chainColor(c) { return CHAIN_COLORS[c] || '#64748b'; }
+  function chainSoft(c) {
+    const base = chainColor(c);
+    // Add alpha for a soft pill background
+    return base.replace('#', '#') + '1a';  // hex + ~10% alpha
   }
 
   // ---------- Map ----------
