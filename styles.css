@@ -269,6 +269,77 @@ table.transactions tbody tr:hover { background: #f8fafc; }
   border-top: 1px solid var(--border);
 }
 
+/* ---------- Timeline (handler over tid) ---------- */
+.timeline-toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.tl-mode {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tl-mode-btn {
+  font-size: 13px;
+  font-family: inherit;
+  padding: 6px 14px;
+  border: 0;
+  background: #fff;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.tl-mode-btn + .tl-mode-btn { border-left: 1px solid var(--border); }
+.tl-mode-btn.active { background: var(--text); color: #fff; }
+.tl-sep { width: 1px; height: 22px; background: var(--border); }
+.btn.tl-small { padding: 5px 10px; font-size: 12px; }
+.tl-hint { font-size: 11px; color: var(--text-muted); margin-left: auto; }
+.tl-desc { margin: 2px 0 12px; }
+
+.chain-toggle-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+.chain-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.chain-chip .swatch {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--chip-color, #888);
+  opacity: .35;
+}
+.chain-chip .cnt {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.chain-chip.on {
+  color: var(--text);
+  border-color: var(--chip-color, #888);
+  background: var(--chip-soft, #f1f5f9);
+}
+.chain-chip.on .swatch { opacity: 1; }
+.chain-chip:hover { border-color: var(--chip-color, #888); }
+.tl-chart-wrap { position: relative; height: 380px; }
+
 /* ---------- Benchmark section ---------- */
 .benchmark-toolbar {
   display: flex;

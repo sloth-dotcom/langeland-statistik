@@ -131,6 +131,24 @@
       </div>
     </div>
 
+    <div class="section-title">Handler over tid — pr. kæde</div>
+    <div class="card">
+      <div class="timeline-toolbar">
+        <div class="tl-mode">
+          <button class="tl-mode-btn active" data-tl-mode="monthly">Pr. måned</button>
+          <button class="tl-mode-btn" data-tl-mode="cumulative">Kumulativt</button>
+        </div>
+        <span class="tl-sep"></span>
+        <button class="btn tl-small" id="tl-all">Vælg alle kæder</button>
+        <button class="btn tl-small" id="tl-none">Ryd</button>
+        <button class="btn tl-small" id="tl-top6">Top 6</button>
+        <span class="tl-hint">Klik en kæde for at vise/skjule dens linje</span>
+      </div>
+      <div class="chain-toggle-bar" id="chain-toggles"></div>
+      <div class="desc tl-desc">Antal sager på markedet pr. måned, grupperet efter listing-dato · én linje pr. valgt kæde</div>
+      <div class="chart-wrap tl-chart-wrap"><canvas id="ch-timeline"></canvas></div>
+    </div>
+
     <div class="section-title">Mægler-benchmark</div>
     <div class="card">
       <div class="benchmark-toolbar">

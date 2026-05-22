@@ -31,6 +31,8 @@
   let sort = { key: 'salgsdato', dir: 'desc' };
   let bmSort = { key: 'count', dir: 'desc' };
   let bmActiveGroup = null;   // selected group name to highlight + filter on
+  let timelineMode = 'monthly';      // 'monthly' | 'cumulative'
+  let timelineSelected = new Set();  // chains shown on the timeline chart
   const charts = {};
   let map = null;
   let markerLayer = null;
@@ -69,6 +71,7 @@
     bindToolbar();
     bindTableSort();
     initMap();
+    initTimeline();
     render();
   }
 
@@ -137,6 +140,27 @@
         else { bmSort.key = k; bmSort.dir = ['name','kaede','topType'].includes(k) ? 'asc' : 'desc'; }
         renderBenchmark();
       });
+    });
+
+    // Timeline toolbar
+    document.querySelectorAll('.tl-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        timelineMode = btn.dataset.tlMode;
+        document.querySelectorAll('.tl-mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+        renderTimeline();
+      });
+    });
+    document.getElementById('tl-all').addEventListener('click', () => {
+      allChains().forEach(c => timelineSelected.add(c));
+      renderChainToggles(); renderTimeline();
+    });
+    document.getElementById('tl-none').addEventListener('click', () => {
+      timelineSelected.clear();
+      renderChainToggles(); renderTimeline();
+    });
+    document.getElementById('tl-top6').addEventListener('click', () => {
+      timelineSelected = new Set(topChains(6));
+      renderChainToggles(); renderTimeline();
     });
   }
 
@@ -207,6 +231,7 @@
     renderMeta();
     renderKPIs();
     renderCharts();
+    renderTimeline();
     renderMap();
     renderTable();
     renderSortIndicators();
@@ -401,6 +426,134 @@
         }
       }
     });
+  }
+
+  // ---------- Timeline: handler over tid pr. kæde ----------
+  function allChains() {
+    return [...new Set(allRows.map(r => r.maegler_kaede))].filter(Boolean);
+  }
+  function topChains(n) {
+    const counts = new Map();
+    allRows.forEach(r => counts.set(r.maegler_kaede, (counts.get(r.maegler_kaede) || 0) + 1));
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(e => e[0]);
+  }
+
+  function initTimeline() {
+    timelineSelected = new Set(topChains(6));
+    renderChainToggles();
+  }
+
+  function renderChainToggles() {
+    const bar = document.getElementById('chain-toggles');
+    if (!bar) return;
+    const counts = new Map();
+    allRows.forEach(r => counts.set(r.maegler_kaede, (counts.get(r.maegler_kaede) || 0) + 1));
+    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+
+    bar.innerHTML = '';
+    ranked.forEach(([chain, count]) => {
+      const chip = document.createElement('button');
+      chip.className = 'chain-chip' + (timelineSelected.has(chain) ? ' on' : '');
+      chip.style.setProperty('--chip-color', chainColor(chain));
+      chip.style.setProperty('--chip-soft', chainSoft(chain));
+      chip.innerHTML = `<span class="swatch"></span>${escapeHtml(chain)}<span class="cnt">${count}</span>`;
+      chip.addEventListener('click', () => {
+        if (timelineSelected.has(chain)) timelineSelected.delete(chain);
+        else timelineSelected.add(chain);
+        chip.classList.toggle('on');
+        renderTimeline();
+      });
+      bar.appendChild(chip);
+    });
+  }
+
+  function renderTimeline() {
+    destroyChart('timeline');
+    const canvas = document.getElementById('ch-timeline');
+    if (!canvas) return;
+
+    // Months present in the current (filtered) data
+    const monthSet = new Set();
+    filteredRows.forEach(r => { if (r.salgsdato) monthSet.add(r.salgsdato.slice(0, 7)); });
+    const months = [...monthSet].sort();
+    const labels = months.map(k => {
+      const [y, m] = k.split('-');
+      return new Date(+y, +m - 1, 1).toLocaleDateString('da-DK', { month: 'short', year: '2-digit' });
+    });
+
+    // Count per chain per month
+    const selected = [...timelineSelected].filter(c =>
+      filteredRows.some(r => r.maegler_kaede === c));
+    // Order selected chains by total volume (desc) for a stable legend
+    selected.sort((a, b) =>
+      filteredRows.filter(r => r.maegler_kaede === b).length -
+      filteredRows.filter(r => r.maegler_kaede === a).length);
+
+    const datasets = selected.map(chain => {
+      const perMonth = Object.fromEntries(months.map(m => [m, 0]));
+      filteredRows.forEach(r => {
+        if (r.maegler_kaede === chain && r.salgsdato) {
+          const m = r.salgsdato.slice(0, 7);
+          if (m in perMonth) perMonth[m]++;
+        }
+      });
+      let data = months.map(m => perMonth[m]);
+      if (timelineMode === 'cumulative') {
+        let acc = 0;
+        data = data.map(v => (acc += v));
+      }
+      const col = chainColor(chain);
+      return {
+        label: chain,
+        data,
+        borderColor: col,
+        backgroundColor: col,
+        tension: 0.3,
+        borderWidth: 2,
+        pointRadius: months.length > 24 ? 0 : 2.5,
+        pointHoverRadius: 5,
+        fill: false,
+      };
+    });
+
+    charts.timeline = new Chart(canvas, {
+      type: 'line',
+      data: { labels, datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { boxWidth: 10, font: { size: 11 }, padding: 12, usePointStyle: true }
+          },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${ctx.dataset.label}: ${fmtNum(ctx.raw)} ${timelineMode === 'cumulative' ? 'akk.' : 'sager'}`
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: COLORS.text, font: { size: 10 }, maxRotation: 60, minRotation: 0 } },
+          y: { beginAtZero: true, grid: { color: COLORS.grid }, ticks: { color: COLORS.text, precision: 0 } }
+        }
+      }
+    });
+
+    // Empty-state hint
+    const wrap = canvas.parentElement;
+    let hint = wrap.querySelector('.tl-empty');
+    if (!datasets.length) {
+      if (!hint) {
+        hint = document.createElement('div');
+        hint.className = 'tl-empty';
+        hint.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:13px;pointer-events:none';
+        hint.textContent = 'Vælg mindst én kæde ovenfor for at se linjer';
+        wrap.appendChild(hint);
+      }
+    } else if (hint) {
+      hint.remove();
+    }
   }
 
   // ---------- Benchmark ----------
